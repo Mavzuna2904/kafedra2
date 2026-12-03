@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ISFT — Kafedra Smart-Murojaat Admin Panel</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-1: #090d16;
+      --bg-2: #111827;
+      --card: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 32px 18px 60px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.14), transparent 35%),
+        radial-gradient(circle at 85% 15%, rgba(129, 140, 248, 0.14), transparent 35%),
+        linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container { max-width: 1260px; margin: 0 auto; }
+
+    .header {
+      text-align: center;
+      margin-bottom: 26px;
+    }
+    .header h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.5rem, 3vw, 2.2rem);
+      background: linear-gradient(90deg, #7dd3fc, #c4b5fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header p { margin: 0; color: var(--muted); font-size: 0.96rem; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .toolbar input, .toolbar select {
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .toolbar input:focus, .toolbar select:focus { border-color: var(--accent); }
+
+    .btn {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.15s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); opacity: 0.95; }
+    .btn:active { transform: translateY(0); }
+
+    .btn-decrypt { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #06131f; }
+    .btn-lock { background: rgba(148, 163, 184, 0.2); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); }
+    .btn-refresh { background: linear-gradient(135deg, #059669, #34d399); color: #052016; }
+
+    #toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 12px 18px;
+      border-radius: 12px;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+      font-size: 0.92rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.25s ease;
+      z-index: 999;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    #loader {
+      text-align: center;
+      color: #fde047;
+      font-weight: 600;
+      margin: 14px 0 20px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 14px;
+      text-align: center;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .stat-card:hover { transform: translateY(-3px); border-color: rgba(56, 189, 248, 0.35); }
+    .stat-card h3 { margin: 0 0 8px; font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+    .stat-card .num { margin: 0; font-size: 2.1rem; font-weight: 700; }
+    .c-blue { color: #38bdf8; }
+    .c-red { color: #f87171; }
+    .c-amber { color: #fbbf24; }
+    .c-green { color: #4ade80; }
+    .c-purple { color: #c084fc; }
+
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 18px;
+      margin-bottom: 26px;
+    }
+    .chart-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .chart-box h3 { margin: 0 0 12px; font-size: 1rem; color: #e2e8f0; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(125, 211, 252, 0.35);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.3);
+    }
+    .card.urgent {
+      border-left: 5px solid var(--bad);
+      background: linear-gradient(145deg, rgba(239, 68, 68, 0.1), rgba(255, 255, 255, 0.03));
+    }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .id-badge {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-weight: 700;
+    }
+
+    .student { font-weight: 700; color: #7dd3fc; font-size: 1.03rem; word-break: break-word; }
+    .msg { margin: 0; font-size: 0.98rem; line-height: 1.5; color: #f1f5f9; word-break: break-word; }
+    .enc {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #fde047;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px dashed rgba(250, 204, 21, 0.25);
+      padding: 9px 11px;
+      border-radius: 10px;
+      word-break: break-all;
+    }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 7px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .b-yonalish { background: rgba(56, 189, 248, 0.16); color: #bae6fd; }
+    .b-salbiy { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .b-ijobiy { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+    .b-neytral { background: rgba(148, 163, 184, 0.2); color: #e2e8f0; }
+    .b-yuqori { background: #dc2626; color: #fff; }
+    .b-orta { background: #d97706; color: #fff; }
+    .b-past { background: #059669; color: #fff; }
+    .b-holat { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; }
+
+    .draft {
+      background: rgba(2, 6, 23, 0.45);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .act-btn {
+      flex: 1;
+      min-width: 105px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .act-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .act-solve { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+    .act-solve:hover:not(:disabled) { background: #059669; color: #fff; }
+
+    .act-work { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+    .act-work:hover:not(:disabled) { background: #d97706; color: #fff; }
+
+    .act-reject { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .act-reject:hover:not(:disabled) { background: #dc2626; color: #fff; }
+
+    .meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎓 ISFT — Kafedra Smart-Murojaat Paneli</h1>
+      <p>AI tahlil, 3069-sonli nizom yo‘nalishlari, DES-CBC himoya va tezkor holat boshqaruvi</p>
+    </div>
+
+    <div class="toolbar">
+      <input type="password" id="desKeyInput" placeholder="DES kalit (ISFT2026)" maxlength="8">
+      <button class="btn btn-decrypt" onclick="applyFilters()">🔓 Deshifrlash</button>
+      <button class="btn btn-lock" onclick="lockPanel()">🔒 Qulflash</button>
+
+      <select id="filterYonalish" onchange="applyFilters()">
+        <option value="ALL">Barcha yo‘nalishlar</option>
+        <option value="O'quv jarayoni va jadval">O'quv jarayoni va jadval</option>
+        <option value="Imtihon va baholash">Imtihon va baholash</option>
+        <option value="Amaliyot, kurs ishi va BMI">Amaliyot, kurs ishi va BMI</option>
+        <option value="Ma'lumotnoma va hujjatlar">Ma'lumotnoma va hujjatlar</option>
+        <option value="Shikoyat va takliflar">Shikoyat va takliflar</option>
+      </select>
+
+      <select id="filterHolat" onchange="applyFilters()">
+        <option value="ALL">Barcha holatlar</option>
+        <option value="Yangi">Yangi</option>
+        <option value="Ko'rib chiqilmoqda">Ko'rib chiqilmoqda</option>
+        <option value="Hal qilindi">Hal qilindi</option>
+        <option value="Rad etildi">Rad etildi</option>
+      </select>
+
+      <input type="text" id="searchInput" placeholder="ID, guruh yoki matn..." oninput="applyFilters()">
+      <button class="btn btn-refresh" onclick="loadData()">🔄 Yangilash</button>
+    </div>
+
+    <div id="loader">Ma'lumotlar yuklanmoqda...</div>
+    <div class="stats" id="stats"></div>
+
+    <div class="charts">
+      <div class="chart-box">
+        <h3>Yo‘nalishlar bo‘yicha murojaatlar</h3>
+        <canvas id="yonalishChart"></canvas>
+      </div>
+      <div class="chart-box">
+        <h3>Hissiyot taqsimoti</h3>
+        <canvas id="hissiyotChart"></canvas>
+      </div>
+    </div>
+
+    <div class="grid" id="list"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbyg5NNcC5vSezfd6TbYqLc6xgN2PP1etwqDJCy7tYQVuqOWgO7dhWGf2wpN6tv5rl__3Q/exec";
+    let rawData = [];
+    let chart1 = null;
+    let chart2 = null;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    function desDecrypt(cipherStr, keyStr) {
+      if (!keyStr) return null;
+      if (!cipherStr || !cipherStr.includes(":")) return cipherStr;
+      try {
+        const normKey = keyStr.padEnd(8, "0").slice(0, 8);
+        const key = CryptoJS.enc.Utf8.parse(normKey);
+        const parts = cipherStr.split(":");
+        const iv = CryptoJS.enc.Base64.parse(parts[0]);
+        const ct = CryptoJS.enc.Base64.parse(parts[1]);
+        const dec = CryptoJS.DES.decrypt(
+          { ciphertext: ct },
+          key,
+          { iv: iv, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 }
+        );
+        const out = dec.toString(CryptoJS.enc.Utf8);
+        return out || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function lockPanel() {
+      document.getElementById("desKeyInput").value = "";
+      applyFilters();
+      showToast("🔒 Shaxsiy ma'lumotlar qulflandi");
+    }
+
+    function updateStatus(id, yangiHolat, btnEl) {
+      if (!id || id === "MR-000") {
+        showToast("⚠️ Murojaat ID topilmadi");
+        return;
+      }
+      if (btnEl) btnEl.disabled = true;
+      showToast(`⏳ ${id} holati "${yangiHolat}" ga o'zgartirilmoqda...`);
+
+      fetch(API_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "update_status",
+          id: id,
+          holat: yangiHolat
+        })
+      })
+      .then(() => {
+        rawData = rawData.map(item =>
+          String(item.id) === String(id) ? { ...item, holat: yangiHolat } : item
+        );
+        renderStatsAndCharts(rawData);
+        applyFilters();
+        showToast(`✅ ${id} holati "${yangiHolat}" qilib yangilandi!`);
+      })
+      .catch(() => {
+        if (btnEl) btnEl.disabled = false;
+        showToast("❌ Holatni yangilashda xatolik yuz berdi");
+      });
+    }
+
+    function loadData() {
+      const loader = document.getElementById("loader");
+      loader.style.display = "block";
+      loader.textContent = "Ma'lumotlar yuklanmoqda...";
+
+      fetch(API_URL)
+        .then(r => r.json())
+        .then(data => {
+          rawData = Array.isArray(data) ? data : [];
+          loader.style.display = "none";
+          renderStatsAndCharts(rawData);
+          applyFilters();
+        })
+        .catch(() => {
+          loader.textContent = "Xatolik: Google Sheets API bilan bog'lanib bo'lmadi.";
+        });
+    }
+
+    function renderStatsAndCharts(items) {
+      const total = items.length;
+      const urgent = items.filter(x => x.muhimlik === "Yuqori").length;
+      const neg = items.filter(x => x.hissiyot === "Salbiy").length;
+      const pos = items.filter(x => x.hissiyot === "Ijobiy").length;
+      const solved = items.filter(x => String(x.holat || "").includes("Hal qilindi")).length;
+
+      document.getElementById("stats").innerHTML = `
+        <div class="stat-card"><h3>Jami murojaatlar</h3><p class="num c-blue">${total}</p></div>
+        <div class="stat-card"><h3>🔥 Yuqori muhimlik</h3><p class="num c-red">${urgent}</p></div>
+        <div class="stat-card"><h3>😠 Salbiy</h3><p class="num c-amber">${neg}</p></div>
+        <div class="stat-card"><h3>😊 Ijobiy</h3><p class="num c-green">${pos}</p></div>
+        <div class="stat-card"><h3>✅ Hal qilindi</h3><p class="num c-purple">${solved}</p></div>
+      `;
+
+      const yonalishlar = [
+        "O'quv jarayoni va jadval",
+        "Imtihon va baholash",
+        "Amaliyot, kurs ishi va BMI",
+        "Ma'lumotnoma va hujjatlar",
+        "Shikoyat va takliflar"
+      ];
+      const yCounts = yonalishlar.map(y => items.filter(x => x.yonalish === y).length);
+
+      if (chart1) chart1.destroy();
+      chart1 = new Chart(document.getElementById("yonalishChart"), {
+        type: "bar",
+        data: {
+          labels: yonalishlar,
+          datasets: [{
+            label: "Murojaatlar",
+            data: yCounts,
+            backgroundColor: ["#38bdf8", "#818cf8", "#34d399", "#fbbf24", "#f87171"],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#cbd5e1" } },
+            y: { beginAtZero: true, ticks: { stepSize: 1, color: "#cbd5e1" } }
+          }
+        }
+      });
+
+      const hLabels = ["Ijobiy", "Neytral", "Salbiy"];
+      const hCounts = hLabels.map(h => items.filter(x => x.hissiyot === h).length);
+
+      if (chart2) chart2.destroy();
+      chart2 = new Chart(document.getElementById("hissiyotChart"), {
+        type: "doughnut",
+        data: {
+          labels: hLabels,
+          datasets: [{
+            data: hCounts,
+            backgroundColor: ["#34d399", "#94a3b8", "#f87171"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#e2e8f0" } } }
+        }
+      });
+    }
+
+    function applyFilters() {
+      const key = document.getElementById("desKeyInput").value.trim();
+      const yFilter = document.getElementById("filterYonalish").value;
+      const hFilter = document.getElementById("filterHolat").value;
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const listEl = document.getElementById("list");
+      listEl.innerHTML = "";
+
+      const filtered = [...rawData].reverse().filter(item => {
+        const matchY = yFilter === "ALL" || item.yonalish === yFilter;
+        const matchH = hFilter === "ALL" || String(item.holat || "").includes(hFilter);
+
+        const decMsg = key ? (desDecrypt(String(item.matn || ""), key) || "") : "";
+        const decName = key ? (desDecrypt(String(item.foydalanuvchi || ""), key) || "") : "";
+        const hay = `${item.id || ""} ${item.guruh || ""} ${item.yonalish || ""} ${item.matn || ""} ${decMsg} ${decName}`.toLowerCase();
+        const matchQ = !q || hay.includes(q);
+        return matchY && matchH && matchQ;
+      });
+
+      if (!filtered.length) {
+        listEl.innerHTML = "<p style='text-align:center; grid-column:1/-1; color:#94a3b8;'>Mos murojaat topilmadi.</p>";
+        return;
+      }
+
+      filtered.forEach(item => {
+        const sana = item.sana ? new Date(item.sana).toLocaleString("uz-UZ") : "";
+        const isUrgent = item.muhimlik === "Yuqori" ? "urgent" : "";
+        const itemId = item.id || "MR-000";
+
+        let studentDisplay = `🔒 Shifrlangan (${String(item.foydalanuvchi || "").slice(0, 14)}...)`;
+        let msgDisplay = `<div class="enc">🔐 DES-CBC: ${item.matn || ""}</div>`;
+
+        if (key) {
+          const openName = desDecrypt(String(item.foydalanuvchi || ""), key);
+          const openMsg = desDecrypt(String(item.matn || ""), key);
+          if (openName && openMsg) {
+            studentDisplay = `👤 ${openName} · ${item.guruh || "Guruh yo'q"}`;
+            msgDisplay = `<p class="msg">«${openMsg}»</p>`;
+          } else {
+            studentDisplay = "❌ Kalit mos kelmadi";
+            msgDisplay = `<div class="enc">❌ Noto'g'ri DES kaliti kiritildi.</div>`;
+          }
+        }
+
+        let hisClass = "b-neytral";
+        if (item.hissiyot === "Salbiy") hisClass = "b-salbiy";
+        if (item.hissiyot === "Ijobiy") hisClass = "b-ijobiy";
+
+        let muhClass = "b-past";
+        if (item.muhimlik === "Yuqori") muhClass = "b-yuqori";
+        if (item.muhimlik === "O'rta") muhClass = "b-orta";
+
+        const card = document.createElement("div");
+        card.className = `card ${isUrgent}`;
+        card.innerHTML = `
+          <div class="top-row">
+            <span class="id-badge">${itemId}</span>
+            <span>${sana}</span>
+          </div>
+          <div class="student">${studentDisplay}</div>
+          ${msgDisplay}
+          <div class="badges">
+            <span class="badge b-yonalish">📂 ${item.yonalish || "-"}</span>
+            <span class="badge ${hisClass}">🎭 ${item.hissiyot || "-"}</span>
+            <span class="badge ${muhClass}">🔥 ${item.muhimlik || "-"}</span>
+            <span class="badge b-holat">📌 ${item.holat || "Yangi"}</span>
+          </div>
+          <div class="draft"><b>🤖 AI javob loyihasi:</b><br>${item.javob_loyihasi || ""}</div>
+          <div class="action-bar">
+            <button class="act-btn act-solve">✅ Hal qilindi</button>
+            <button class="act-btn act-work">⏳ Jarayonda</button>
+            <button class="act-btn act-reject">❌ Rad etildi</button>
+          </div>
+          <div class="meta">
+            <span>Mas'ul: ${item.masul || "Kafedra kotibi"}</span>
+            <span>Guruh: ${item.guruh || "-"}</span>
+          </div>
+        `;
+
+        const [btnSolve, btnWork, btnReject] = card.querySelectorAll(".act-btn");
+        btnSolve.addEventListener("click", () => updateStatus(itemId, "Hal qilindi ✅", btnSolve));
+        btnWork.addEventListener("click", () => updateStatus(itemId, "Ko'rib chiqilmoqda ⏳", btnWork));
+        btnReject.addEventListener("click", () => updateStatus(itemId, "Rad etildi ❌", btnReject));
+
+        listEl.appendChild(card);
+      });
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
